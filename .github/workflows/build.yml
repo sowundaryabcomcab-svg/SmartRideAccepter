@@ -30,7 +30,7 @@ jobs:
         with:
           packages: 'platform-tools'
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -51,6 +51,33 @@ jobs:
           fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Set Java compatibility to 17
+        shell: bash
+        run: |
+          cd "$PROJECT_DIR"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("app/build.gradle")
+          s = p.read_text()
+
+          block = """compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }"""
+
+          pattern = r'compileOptions\s*\{[^}]*\}'
+
+          if re.search(pattern, s, re.S):
+              s = re.sub(pattern, block, s, count=1, flags=re.S)
+          else:
+              s = re.sub(r'android\s*\{', 'android {\n    ' + block + '\n', s, count=1)
+
+          p.write_text(s)
+          print("Java compatibility configured for version 17")
+          PY
 
       - name: Build debug APK
         shell: bash
